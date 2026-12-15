@@ -1396,7 +1396,7 @@ impl<'de> Deserialize<'de> for SerdeEntryItem {
                     body,
                 )
                 .map_err(|_| de::Error::custom("tokens could not be sorted"))?;
-            tokens.sort_by(|a, b| a.key.get().cmp(&b.key.get()));
+            tokens.sort_by_key(|a| a.key.get());
         }
         Ok(result)
     }

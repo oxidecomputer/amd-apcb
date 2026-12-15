@@ -1776,17 +1776,13 @@ impl<'a> ParametersIter<'a> {
         let beginning = buf;
         let mut buf = buf;
         loop {
-            match Self::next_attributes(&mut buf) {
-                Err(e) => return Err(e),
-                Ok(attributes) => {
-                    if attributes.token() == ParameterTokenConfig::Limit {
-                        return Ok(Self {
-                            keys: beginning, /* TODO: split before buf would
-                                              * be enough. */
-                            values: buf,
-                        });
-                    }
-                }
+            let attributes = Self::next_attributes(&mut buf)?;
+            if attributes.token() == ParameterTokenConfig::Limit {
+                return Ok(Self {
+                    keys: beginning, /* TODO: split before buf would be
+                                      * enough. */
+                    values: buf,
+                });
             }
         }
     }
@@ -6465,14 +6461,10 @@ Clone)]
                                 }
                                 fn skip_step(entry_id: EntryId, prefix: &[u8]) -> Option<(u16, usize)> {
                                     match entry_id {
-                                        EntryId::Memory(MemoryEntryId::PlatformSpecificOverride) => {
-                                            if prefix.len() >= 2 {
-                                                let type_ = prefix[0] as u16;
-                                                let size = (prefix[1] as usize).checked_add(2)?;
-                                                Some((type_, size))
-                                            } else {
-                                                None
-                                            }
+                                        EntryId::Memory(MemoryEntryId::PlatformSpecificOverride) if prefix.len() >= 2 => {
+                                            let type_ = prefix[0] as u16;
+                                            let size = (prefix[1] as usize).checked_add(2)?;
+                                            Some((type_, size))
                                         },
                                         _ => {
                                             None
@@ -7476,19 +7468,15 @@ Clone)]
 
                                 fn skip_step(entry_id: EntryId, prefix: &[u8]) -> Option<(u16, usize)> {
                                     match entry_id {
-                                        EntryId::Memory(MemoryEntryId::PlatformTuning) => {
-                                            if prefix.len() >= 2 {
-                                                let type_lo = prefix[0];
-                                                let type_hi = prefix[1];
-                                                let type_ = ((type_hi as u16) << 8) | (type_lo as u16);
-                                                if type_ == 0xfeef { // no len available
-                                                    Some((type_, 2))
-                                                } else if prefix.len() >= 3 {
-                                                    let size = (prefix[2] as usize).checked_add(2)?;
-                                                    Some((type_, size))
-                                                } else {
-                                                    None
-                                                }
+                                        EntryId::Memory(MemoryEntryId::PlatformTuning) if prefix.len() >= 2 => {
+                                            let type_lo = prefix[0];
+                                            let type_hi = prefix[1];
+                                            let type_ = ((type_hi as u16) << 8) | (type_lo as u16);
+                                            if type_ == 0xfeef { // no len available
+                                                Some((type_, 2))
+                                            } else if prefix.len() >= 3 {
+                                                let size = (prefix[2] as usize).checked_add(2)?;
+                                                Some((type_, size))
                                             } else {
                                                 None
                                             }
@@ -8685,6 +8673,16 @@ pub enum CcxSevAsidCount {
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+pub enum CcxXtrig7Workaround {
+    NoWorkaround = 0,
+    BronzeWorkaround = 1,
+    Auto = 0xff,
+}
+
+#[derive(Debug, PartialEq, FromPrimitive, ToPrimitive, Copy, Clone)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub enum CcxApicMode {
     /// Don't use anymore.
     Compatibility = 0,
@@ -9516,6 +9514,70 @@ pub enum DfEnhancedPartialWriteToSameAddress {
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub enum DfEnhancedPartialWrite {
+    Disabled = 0,
+    Enabled = 1,
+}
+
+#[derive(Debug, PartialEq, FromPrimitive, ToPrimitive, Copy, Clone)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+pub enum DfCdmaCtrlRefClkSel {
+    #[cfg_attr(feature = "serde", serde(rename = "1 refclk"))]
+    _1Refclk = 0,
+    #[cfg_attr(feature = "serde", serde(rename = "4 refclk"))]
+    _4Refclk = 1,
+    #[cfg_attr(feature = "serde", serde(rename = "16 refclk"))]
+    _16Refclk = 2,
+    #[cfg_attr(feature = "serde", serde(rename = "64 refclk"))]
+    _64Refclk = 3,
+    Auto = 0xff,
+}
+
+#[derive(Debug, PartialEq, FromPrimitive, ToPrimitive, Copy, Clone)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+pub enum DfCdmaCtrlOccLmt {
+    AcceleratedCountdownMode = 0,
+    #[cfg_attr(feature = "serde", serde(rename = "16"))]
+    _16 = 1,
+    #[cfg_attr(feature = "serde", serde(rename = "32"))]
+    _32 = 2,
+    #[cfg_attr(feature = "serde", serde(rename = "48"))]
+    _48 = 3,
+    #[cfg_attr(feature = "serde", serde(rename = "64"))]
+    _64 = 4,
+    #[cfg_attr(feature = "serde", serde(rename = "80"))]
+    _80 = 5,
+    #[cfg_attr(feature = "serde", serde(rename = "96"))]
+    _96 = 6,
+    #[cfg_attr(feature = "serde", serde(rename = "112"))]
+    _112 = 7,
+    #[cfg_attr(feature = "serde", serde(rename = "128"))]
+    _128 = 8,
+    #[cfg_attr(feature = "serde", serde(rename = "144"))]
+    _144 = 9,
+    #[cfg_attr(feature = "serde", serde(rename = "160"))]
+    _160 = 0xa,
+    #[cfg_attr(feature = "serde", serde(rename = "176"))]
+    _176 = 0xb,
+    #[cfg_attr(feature = "serde", serde(rename = "192"))]
+    _192 = 0xc,
+    #[cfg_attr(feature = "serde", serde(rename = "208"))]
+    _208 = 0xd,
+    #[cfg_attr(feature = "serde", serde(rename = "224"))]
+    _224 = 0xe,
+    #[cfg_attr(feature = "serde", serde(rename = "240"))]
+    _240 = 0xf,
+    Auto = 0xff,
+}
+
+#[derive(Debug, PartialEq, FromPrimitive, ToPrimitive, Copy, Clone)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+pub enum DfOptimizedXgmi3LinkRouting {
     Disabled = 0,
     Enabled = 1,
 }
@@ -10983,6 +11045,12 @@ make_token_accessors! {
         MemSpecificVendorDieCeWorkaround(default 0, id 0x0636_bda8) | pub get MemSpecificVendorDieCeWorkaround : pub set MemSpecificVendorDieCeWorkaround, // Turin 1.0.0.6
         /// Vref CACS workaround.
         MemSpecificVendorDieCacsWorkaround(default 1, id 0x4a0b_4129) | pub get MemSpecificVendorDieCacsWorkaround : pub set MemSpecificVendorDieCacsWorkaround, // Turin 1.0.0.6
+        /// Number of training failures before booting from recovery mode (0 to 10).
+        MemOverclockFailCnt(default 0, id 0xe532_5c7b) | pub get u8 : pub set u8,
+        /// PMIC SWA/SWB VDD core override (0 or 1).
+        MemPmicSwaSwbVddCoreDdrOverride(default 0, id 0xb1d7_3fa2) | pub get u8 : pub set u8, // Turin 1.0.0.8
+        /// PMIC SWC VDDIO override (0 or 1).
+        MemPmicSwcVddioDdrOverride(default 0, id 0xe09e_9104) | pub get u8 : pub set u8, // Turin 1.0.0.8
 
         // Ccx
 
@@ -11108,6 +11176,11 @@ make_token_accessors! {
         DfEnhancedPartialWriteToSameAddress(default 0, id 0x5ddd_7698) | pub get DfEnhancedPartialWriteToSameAddress  : pub set DfEnhancedPartialWriteToSameAddress, // Turin 1.0.0.7
         /// See DF::IOMConfig2[DisNon64WrDynCnRply].
         DfEnhancedPartialWrite(default 0, id 0x6ca6_918b) | pub get DfEnhancedPartialWrite : pub set DfEnhancedPartialWrite, // Turin 1.0.0.7
+        /// SDCI ST0 timer select.
+        DfCdmaCtrlRefClkSel(default 2, id 0x85ad_bec1) | pub get DfCdmaCtrlRefClkSel : pub set DfCdmaCtrlRefClkSel, // Turin 1.0.0.c
+        /// SDCI ST0 queue depth select.
+        DfCdmaCtrlOccLmt(default 5, id 0x4113_e8ce) | pub get DfCdmaCtrlOccLmt : pub set DfCdmaCtrlOccLmt, // Turin 1.0.0.c
+        DfOptimizedXgmi3LinkRouting(default 0, id 0xd056_65f0) | pub get DfOptimizedXgmi3LinkRouting : pub set DfOptimizedXgmi3LinkRouting, // Turin 1.0.0.c
 
         // Nbio
 
@@ -11431,6 +11504,8 @@ make_token_accessors! {
 
         #[cfg_attr(feature = "serde-hex", serde(serialize_with = "SerHex::<StrictPfx>::serialize", deserialize_with = "SerHex::<StrictPfx>::deserialize"))]
         PspOpnPlatformComptFusing(default 0x1, id 0x24b4_5ecd) | pub get u32 : pub set u32,
+        #[cfg_attr(feature = "serde-hex", serde(serialize_with = "SerHex::<StrictPfx>::serialize", deserialize_with = "SerHex::<StrictPfx>::deserialize"))]
+        PspDtpmEkNvIndex(default 0x8101_0001, id 0x01f4_7952) | pub get u32 : pub set u32, // Turin 1.0.0.c
 
         // Memory Controller
 
@@ -11446,6 +11521,7 @@ make_token_accessors! {
 
         #[cfg_attr(feature = "serde-hex", serde(serialize_with = "SerHex::<StrictPfx>::serialize", deserialize_with = "SerHex::<StrictPfx>::deserialize"))]
         CcxMinSevAsid(default 1, id 0xa7c3_3753) | pub get u32 : pub set u32,
+        CcxXtrig7Workaround(default 0xff, id 0x2762_e77b) | pub get CcxXtrig7Workaround : pub set CcxXtrig7Workaround,
 
         // Fch
 
@@ -11617,6 +11693,8 @@ make_token_accessors! {
         DfNps1With4ChannelInterleavedRdimm4ChannelNonInterleavedNvdimm(default 0, id 0x9d6e_e05e) | pub get bool : pub set bool, // Milan
         DfCdma(default 0, id 0xd7d7_6f0c) | pub get bool : pub set bool,
         DfP2pOrderedWrites(default 0, id 0x0647_28ef) | pub get DfP2pOrderedWrites : pub set DfP2pOrderedWrites,
+        /// See DF::CCMConfig2[DisLclCluster].
+        DfDisLclCluster(default 0, id 0xab32_205d) | pub get bool : pub set bool, // Turin 1.0.0.c
 
         // Dxio
 
@@ -11645,6 +11723,8 @@ make_token_accessors! {
         FchUsb3Enable(default 0, id 0x3b6f_bb77) | pub get bool : pub set bool,
         FchPowerFailEarlyShadow(default 0, id 0x03da_06e0) | pub get bool : pub set bool,
         FchAblApcbBoardIdErrorHalt(default 0, id 0xb41f_1a20) | pub get bool : pub set bool,
+        /// Whether the SMU is told to enable the SB-TSI alert.
+        FchSbtsiAlert(default 1, id 0x4406_f78a) | pub get bool : pub set bool, // Turin 1.0.0.b
 
         // Misc
 
