@@ -1776,17 +1776,13 @@ impl<'a> ParametersIter<'a> {
         let beginning = buf;
         let mut buf = buf;
         loop {
-            match Self::next_attributes(&mut buf) {
-                Err(e) => return Err(e),
-                Ok(attributes) => {
-                    if attributes.token() == ParameterTokenConfig::Limit {
-                        return Ok(Self {
-                            keys: beginning, /* TODO: split before buf would
-                                              * be enough. */
-                            values: buf,
-                        });
-                    }
-                }
+            let attributes = Self::next_attributes(&mut buf)?;
+            if attributes.token() == ParameterTokenConfig::Limit {
+                return Ok(Self {
+                    keys: beginning, /* TODO: split before buf would be
+                                      * enough. */
+                    values: buf,
+                });
             }
         }
     }
@@ -6465,14 +6461,10 @@ Clone)]
                                 }
                                 fn skip_step(entry_id: EntryId, prefix: &[u8]) -> Option<(u16, usize)> {
                                     match entry_id {
-                                        EntryId::Memory(MemoryEntryId::PlatformSpecificOverride) => {
-                                            if prefix.len() >= 2 {
-                                                let type_ = prefix[0] as u16;
-                                                let size = (prefix[1] as usize).checked_add(2)?;
-                                                Some((type_, size))
-                                            } else {
-                                                None
-                                            }
+                                        EntryId::Memory(MemoryEntryId::PlatformSpecificOverride) if prefix.len() >= 2 => {
+                                            let type_ = prefix[0] as u16;
+                                            let size = (prefix[1] as usize).checked_add(2)?;
+                                            Some((type_, size))
                                         },
                                         _ => {
                                             None
@@ -7476,19 +7468,15 @@ Clone)]
 
                                 fn skip_step(entry_id: EntryId, prefix: &[u8]) -> Option<(u16, usize)> {
                                     match entry_id {
-                                        EntryId::Memory(MemoryEntryId::PlatformTuning) => {
-                                            if prefix.len() >= 2 {
-                                                let type_lo = prefix[0];
-                                                let type_hi = prefix[1];
-                                                let type_ = ((type_hi as u16) << 8) | (type_lo as u16);
-                                                if type_ == 0xfeef { // no len available
-                                                    Some((type_, 2))
-                                                } else if prefix.len() >= 3 {
-                                                    let size = (prefix[2] as usize).checked_add(2)?;
-                                                    Some((type_, size))
-                                                } else {
-                                                    None
-                                                }
+                                        EntryId::Memory(MemoryEntryId::PlatformTuning) if prefix.len() >= 2 => {
+                                            let type_lo = prefix[0];
+                                            let type_hi = prefix[1];
+                                            let type_ = ((type_hi as u16) << 8) | (type_lo as u16);
+                                            if type_ == 0xfeef { // no len available
+                                                Some((type_, 2))
+                                            } else if prefix.len() >= 3 {
+                                                let size = (prefix[2] as usize).checked_add(2)?;
+                                                Some((type_, size))
                                             } else {
                                                 None
                                             }
